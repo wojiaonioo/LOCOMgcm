@@ -1,18 +1,18 @@
-# Speed benchmark: South China Sea 960 x 912 x 90 grid, nonhydrostatic, 15 s step, 6 model hours; LOCOMgcm and MITgcm timed on the same configuration.
+# Speed benchmark of Section 4 (Figures 3 and 4): 960 x 960 x 90 grid centred at 116.0E, 17.0N, resolution 0.019444446 deg, nonhydrostatic, 15 s step, starting 2019-01-01.
 schema_version: 0.1.0
 run:
   experiment_name: scs-bench
   device: cpu
   preprocess: true
-  start_date: 2019-07-15
+  start_date: 2019-01-01
 
 grid:
   nx: 960
-  ny: 912
+  ny: 960
   nz: 90
-  center_lat: 15.75
-  center_lon: 114.0
-  resolution_deg: 0.03125
+  center_lat: 17.0
+  center_lon: 116.0
+  resolution_deg: 0.019444446
   depth_m: 5500
   vertical_layer_thicknesses:
     - 5
@@ -180,7 +180,7 @@ sources:
   hycom:
     type: hycom_netcdf
     path: external:hycom_dir
-    start_date: 2019-07-15
+    start_date: 2019-01-01
   era5:
     type: era5_netcdf
     path: external:era5_dir
@@ -498,6 +498,7 @@ model:
       tracer_vertical_diffusivity_kr: 1.0e-05
       kpp_enabled: true
       kpp_sign_zero: positive
+      kpp_dbloc_form: divided_difference
       nonhydrostatic:
         nonhydrostatic: true
         cg3d_max_iters: 150

@@ -71,7 +71,6 @@ mit_parallel:
   OLy: 4
 physics:
   nonlin_free_surf: 0
-  select_r_star: 0
   enable_vertical_shear: false
   split_coriolis: true
   nonhydrostatic:
@@ -88,12 +87,10 @@ physics:
     implicit_vertical_diffusion: true
     diffusivity_kr: 1.0e-05
   ke_scheme: 0
-  eos: jmd95p
 advection:
   vertical: upwind
   tracer: dst3_fl
   multi_dim: true
-  mitgcm_adv_scheme: 33
 boundary:
   type: open
   scheme: clamped
@@ -383,7 +380,6 @@ model:
       vertical_viscosity: 0.001
   - name: surface_heat_salt_flux
     kwargs:
-      dt: 600.0
       lin_fs_conserve_tr: false
   - name: tracer_boundary_sponge_relaxation
     kwargs:
@@ -442,9 +438,9 @@ model:
       exact_conserv: true
       implicit_tracer_diffusion: true
       tracer_vertical_diffusivity_kr: 1.0e-05
-      obcs_balance: true
       kpp_enabled: true
       kpp_sign_zero: positive
+      kpp_dbloc_form: divided_difference
       nonhydrostatic:
         nonhydrostatic: false
         cg3d_max_iters: 150

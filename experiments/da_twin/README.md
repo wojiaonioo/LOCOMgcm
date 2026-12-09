@@ -100,5 +100,54 @@ python -m experiments.da_twin.run evaluate --windows outputs/da_twin/all.json --
   --out outputs/da_twin/evaluation
 ```
 
-`--smoke` on `run var`, `run train`, `run analyze` and `instep` runs one
+## Additional verification and ablation drivers
+
+- Box-mean temperature gradient against the MITgcm Tapenade adjoint (`verification/adjoint/scs_twin/mit_ad/`):
+
+```sh
+python -m experiments.da_twin.box_gradient \
+  --case experiments/configs/cases/da_twin/scs_twin_explicit_mom.yaml \
+  --run-dir outputs/da_twin/2021-12-27/background \
+  --background outputs/da_twin/2021-12-27/background.npz \
+  --bstd experiments/da_twin/b_std.json --out outputs/da_twin/box_gradient
+```
+
+- Central-difference directional gradient check of the 4D-Var cost function `J(v)`:
+
+```sh
+python -m experiments.da_twin.gradcheck --windows outputs/da_twin/all.json \
+  --select 2021-12-27 --bstd experiments/da_twin/b_std.json \
+  --analysis-v outputs/da_twin/var/2021-12-27/analysis_v.npz --out outputs/da_twin/gradcheck
+```
+
+- Network input ablation (variants a: full, b: zero innovation and g0, c: zero innovation, d: zero g0):
+
+```sh
+python -m experiments.da_twin.ablate --windows outputs/da_twin/all.json --split test \
+  --scale-windows outputs/da_twin/all.json --checkpoint outputs/da_twin/train-full/best.pt \
+  --norm outputs/da_twin/train-full/norm.json --var-dir outputs/da_twin/var \
+  --bstd experiments/da_twin/b_std.json --out outputs/da_twin/ablation
+```
+
+- Scaled-gradient baseline `v = -alpha * g0`:
+
+```sh
+python -m experiments.da_twin.baseline fit --windows outputs/da_twin/all.json \
+  --select 2019-01-13 2019-04-06 2019-07-06 2019-10-06 \
+  --bstd experiments/da_twin/b_std.json --out outputs/da_twin/baseline-fit
+python -m experiments.da_twin.baseline test --windows outputs/da_twin/all.json --split test \
+  --scale-windows outputs/da_twin/all.json --alpha 5.38e-5 --var-dir outputs/da_twin/var \
+  --bstd experiments/da_twin/b_std.json --out outputs/da_twin/baseline-test
+```
+
+- 4D-Var forecast error by accepted iteration (`run var --save-iterates` saves `analysis_v_it<n>.npz`):
+
+```sh
+python -m experiments.da_twin.iter_forecast --windows outputs/da_twin/all.json --split test \
+  --scale-windows outputs/da_twin/all.json --var-dir outputs/da_twin/var \
+  --network-dir outputs/da_twin/network --bstd experiments/da_twin/b_std.json \
+  --out outputs/da_twin/iter_forecast
+```
+
+`--smoke` on `run var`, `run train`, `run analyze`, `instep`, `gradcheck`, `ablate`, `baseline` and `iter_forecast` runs one
 window with a few iterations.

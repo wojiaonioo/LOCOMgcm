@@ -1,0 +1,3 @@
+1631:TAPENADE_FLAGS = -ext $(TOOLSDIR)/TAP_support/flow_tap -head 'the_main_loop(fc)/(xx_genarr3d_dummy, xx_genarr2d_dummy, xx_gentim2d_dummy)'
+1660:	$(TAPENADECMD) -b $(TAP_EXTRA) $(TAPENADE_FLAGS) $(AD_FILES) f95_test_mods.f90
+1664:	$(TAPENADECMD) -d $(TAP_EXTRA) $(TAPENADE_FLAGS) $(AD_FILES) f95_test_mods.f90

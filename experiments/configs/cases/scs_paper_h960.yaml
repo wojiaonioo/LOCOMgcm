@@ -1,11 +1,10 @@
-# South China Sea (99-129E, 1.5-30N), 960 x 912 x 90 grid, hydrostatic, 29 days from 2019-07-15; LOCOMgcm compared with MITgcm.
+# South China Sea (99-129E, 1.5-30N), 960 x 912 x 90 grid, hydrostatic, 29 days from 2019-07-15; LOCOMgcm compared with MITgcm on 5 x 8 processes (configuration of run paper-h960-nd1).
 schema_version: 0.1.0
 run:
   experiment_name: scs-bench
   device: cuda
   preprocess: true
   start_date: 2019-07-15
-
 grid:
   nx: 960
   ny: 912
@@ -15,97 +14,96 @@ grid:
   resolution_deg: 0.03125
   depth_m: 5500
   vertical_layer_thicknesses:
-    - 5
-    - 5
-    - 5
-    - 5
-    - 5
-    - 5
-    - 5
-    - 5
-    - 5
-    - 5
-    - 10
-    - 10
-    - 10
-    - 10
-    - 10
-    - 10
-    - 10
-    - 10
-    - 10
-    - 10
-    - 10
-    - 10
-    - 10
-    - 10
-    - 10
-    - 25
-    - 25
-    - 25
-    - 25
-    - 25
-    - 25
-    - 25
-    - 25
-    - 25
-    - 25
-    - 25
-    - 25
-    - 25
-    - 25
-    - 25
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 50
-    - 200
-    - 200
-    - 200
-    - 200
-    - 200
-    - 200
-    - 200
-    - 200
-    - 200
-    - 200
-    - 200
-    - 200
-    - 200
-    - 200
-    - 200
-    - 85
-    - 85
-    - 85
-    - 85
-    - 85
-
+  - 5
+  - 5
+  - 5
+  - 5
+  - 5
+  - 5
+  - 5
+  - 5
+  - 5
+  - 5
+  - 10
+  - 10
+  - 10
+  - 10
+  - 10
+  - 10
+  - 10
+  - 10
+  - 10
+  - 10
+  - 10
+  - 10
+  - 10
+  - 10
+  - 10
+  - 25
+  - 25
+  - 25
+  - 25
+  - 25
+  - 25
+  - 25
+  - 25
+  - 25
+  - 25
+  - 25
+  - 25
+  - 25
+  - 25
+  - 25
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 50
+  - 200
+  - 200
+  - 200
+  - 200
+  - 200
+  - 200
+  - 200
+  - 200
+  - 200
+  - 200
+  - 200
+  - 200
+  - 200
+  - 200
+  - 200
+  - 85
+  - 85
+  - 85
+  - 85
+  - 85
 time:
   days: 29
   dt: 60
@@ -113,7 +111,6 @@ time:
   dt_freesurf: 60
   dt_tracer: 60
   dt_clock: 60
-
 mit_parallel:
   nPx: 5
   nPy: 8
@@ -121,7 +118,6 @@ mit_parallel:
   sNy: null
   OLx: 4
   OLy: 4
-
 physics:
   nonlin_free_surf: 0
   enable_vertical_shear: false
@@ -140,12 +136,10 @@ physics:
     implicit_vertical_diffusion: true
     diffusivity_kr: 1.0e-05
   ke_scheme: 0
-
 advection:
   vertical: upwind
   tracer: dst3_fl
   multi_dim: true
-
 boundary:
   type: open
   scheme: clamped
@@ -158,27 +152,25 @@ boundary:
   sponge_mode: mitgcm
   sponge_timescale_hours: 1
   sponge_timescale_inner_hours: 72
-
 mit_comparison:
   enabled: true
   sync_from_to: true
   viscA4: 0.0
-
 cache:
   root: outputs/data/_cache
   reuse: true
   cleanup_policy: never
-
 output:
   root: outputs/data
   legacy_layout: true
   monitor_interval_steps: 360
   nc_output_interval_hours: 6.0
   snapshot_interval_hours: 6.0
-
 observations:
-  section_transport_u: {i_face: 492, j0: 594, j1: 673}
-
+  section_transport_u:
+    i_face: 492
+    j0: 594
+    j1: 673
 sources:
   hycom:
     type: hycom_netcdf
@@ -190,7 +182,6 @@ sources:
   gebco:
     type: gebco_netcdf
     path: external:gebco_file
-
 pipelines:
   stage1a_prepare_common:
   - name: state
@@ -376,10 +367,10 @@ pipelines:
     consumer: mitgcm_cpp_options
     consumer_config:
       extra_undefs:
-        - ALLOW_DEBUG
+      - ALLOW_DEBUG
       extra_defines:
-        - EXACT_CONSERV
-        - SHORTWAVE_HEATING
+      - EXACT_CONSERV
+      - SHORTWAVE_HEATING
   - name: mit_exf_options
     primary_source: stage1a_mesh
     operators: []
@@ -388,7 +379,6 @@ pipelines:
     primary_source: stage1a_mesh
     operators: []
     consumer: mitgcm_obcs_options
-
 case:
   kind: regional
   extras:
@@ -417,7 +407,6 @@ case:
     - S
     - W
     obcs_along: 960
-
 model:
   dynamics:
   - name: linear_free_surface_continuity
@@ -427,7 +416,9 @@ model:
   - name: horizontal_tracer_advection
     kwargs:
       scheme: dst3_fl
-      tracer_names: [temp, salt]
+      tracer_names:
+      - temp
+      - salt
       multi_dim: true
       use_advective_form: false
       dt: 60.0
@@ -444,7 +435,7 @@ model:
       reference_density: 1025.0
   - name: bottom_drag
     kwargs:
-      linear: 2.0e-4
+      linear: 0.0002
       quadratic: 0.0025
       vertical_viscosity: 0.001
   - name: surface_heat_salt_flux
@@ -479,7 +470,9 @@ model:
   - name: horizontal_tracer_diffusion
     kwargs:
       diffusivity: 100.0
-      tracer_names: [temp, salt]
+      tracer_names:
+      - temp
+      - salt
   - name: jmd95_equation_of_state
     kwargs:
       reference_density: 1025.0
@@ -506,7 +499,6 @@ model:
       implicit_tracer_diffusion: true
       tracer_vertical_diffusivity_kr: 1.0e-05
       kpp_enabled: true
-
       kpp_sign_zero: positive
       nonhydrostatic:
         nonhydrostatic: false
@@ -514,6 +506,7 @@ model:
         cg3d_target_residual: 1.0e-07
         cg3d_target_res_w_unit: -1.0
         nh_am2: 1.0
+      kpp_dbloc_form: statekpp
   boundary_condition:
     name: prescribed_3d
     kwargs:
@@ -522,7 +515,6 @@ model:
       tangential_zero_mode: none
       enforce_obcs_balance: true
       apply_tangential_velocity: true
-
 checkpoint:
   enabled: true
   every_steps: 1440

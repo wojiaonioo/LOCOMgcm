@@ -242,19 +242,30 @@ placement settings use the SLURM defaults. `STAGES`,
 `MITGCM_MPI_LAUNCHER` select stages, run length, device count and native build
 settings. The shell driver's header documents these options.
 
-## Twin experiment and adjoint builds
+## Experiments, adjoint builds and input preparation
 
-`experiments/da_twin/` contains the South China Sea twin experiment: 4D-Var,
-the analysis network trained online, the gradient check of a network
-evaluated at every time step, and the evaluation. Its README lists the inputs
-and the commands.
+`experiments/da_twin/` contains the South China Sea twin experiment drivers: 4D-Var,
+the analysis network trained online, the box-temperature gradient comparison against
+MITgcm, the central-difference gradient check, the network input ablation, the scaled-gradient
+baseline, the per-iteration forecast comparison, and the gradient check of a network
+evaluated at every time step. Its README lists the inputs and commands.
 
-`verification/adjoint/` contains the MITgcm adjoint builds used for the
-gradient comparisons: the modified MITgcm code directories, build options and
-runtime namelists for the regional South China Sea configuration (`scs_h`), the
-cubed-sphere configuration (`cs32`) and the global configuration with
-atmospheric forcing (`global_with_exf`). Building them requires MITgcm, a
-Fortran compiler, NetCDF, Java and Tapenade.
+`experiments/cube_harness/` contains the global cubed-sphere (`cs32x15`) forward and
+section-transport gradient drivers.
+
+`experiments/perf/` contains the forward step-time sweep and gradient-cost benchmark
+drivers for the square `N × N × 90` grids in `experiments/configs/cases/bench/`, together
+with the MITgcm CPU benchmark build scripts.
+
+`scripts/prepare_inputs/` contains the scripts that fetch and prepare the public source
+products (HYCOM GOFS 3.1, ERA5, GEBCO 2026 Grid, GLORYS12V1 and MITgcm verification inputs)
+for the regional, cubed-sphere and twin experiments.
+
+`verification/adjoint/` contains the MITgcm Tapenade adjoint builds, recipes and runtime
+namelists used for the gradient comparisons: the twin South China Sea configuration (`scs_twin`),
+the regional 12-hour configuration (`scs_h`), the cubed-sphere configuration (`cs32`) and the
+global configuration with atmospheric forcing (`global_with_exf`). Building them requires MITgcm,
+a Fortran compiler, NetCDF, Java and Tapenade.
 
 ## Documentation
 

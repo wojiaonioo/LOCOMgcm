@@ -1,0 +1,11 @@
+# External paths of the timing kit, as a LOCOMGCM_PATHS file (environment variables take precedence).
+# The timed runs read only prepared inputs (outputs/data/<run>/_pipeline_meta) and the ERA5 wind files.
+# The loader checks that every declared raw input exists; the timed runs do not open the HYCOM directory
+# or the GEBCO file, so an empty directory and an empty file suffice there (run.sh creates them under
+# readings/_not_uploaded/).  Preparing the inputs with the pipeline (stages 1a and 1b) needs the real data.
+schema_version = 1
+
+[paths]
+era5_dir = "/absolute/path/to/era5"
+hycom_dir = "/absolute/path/to/hycom"
+gebco_file = "/absolute/path/to/gebco_2026_n45_s-10_w95_e160.nc"

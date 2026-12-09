@@ -1,0 +1,19 @@
+# External paths of the LOCOMgcm pipeline (docs/INPUTS.md of the repository).  Copy this file, fill in absolute
+# paths and export LOCOMGCM_PATHS=/absolute/path/to/paths.toml.  An environment variable such as LOCOMGCM_HYCOM_DIR
+# takes precedence over the file, which lets one file serve the routes that need different HYCOM directories.
+schema_version = 1
+
+[paths]
+# hycom_fetch.py daily files: water_temp as delivered for the forward comparisons, after hycom_theta.py for the
+# twin windows, levels to 1250 m and not converted for the background-error samples
+hycom_dir = "/absolute/path/to/hycom"
+# era5_fetch.py: <year>/era5_<name>_<year>.nc
+era5_dir = "/absolute/path/to/era5"
+# GEBCO_2026 subset north 45, south -10, west 95, east 160 (gebco_crop.py)
+gebco_file = "/absolute/path/to/gebco_2026_n45_s-10_w95_e160.nc"
+# MITgcm checkout for stage 3: commit d861cd50 (forward comparisons) or 27256b2d (twin), with its full commit as pin
+mitgcm_root = "/absolute/path/to/MITgcm"
+mitgcm_pin = "0000000000000000000000000000000000000000"
+# genmake2 optfile of stage 3: the runs used verification/adjoint/scs_h/mit_ad/optfile of the LOCOMgcm repository
+# without its ADSTACK_MAX_SPACES line (README, Software)
+mitgcm_optfile = "/absolute/path/to/optfile"

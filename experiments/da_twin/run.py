@@ -78,8 +78,11 @@ def minimize(w, args):
     def callback(x):
         value = last['trial_cost']
         decrease = (last['cost'] - value) / abs(last['cost'])
-        accepted.append(dict(iteration=len(accepted) + 1, cost=value, relative_decrease=decrease))
+        it = len(accepted) + 1
+        accepted.append(dict(iteration=it, evaluations=len(evaluations), cost=value, relative_decrease=decrease))
         last.update(x=x.copy(), cost=value)
+        if getattr(args, 'save_iterates', False):
+            np.savez(out / f'analysis_v_it{it}.npz', v=x)
         if len(accepted) >= 2 and all(r['relative_decrease'] < .01 for r in accepted[-2:]):
             raise StopIteration
     try:
@@ -232,6 +235,8 @@ def parser():
         q.add_argument('--device-gib', type=float, default=32)
         q.add_argument('--eager', action='store_true')
         q.add_argument('--smoke', action='store_true')
+        if name == 'var':
+            q.add_argument('--save-iterates', action='store_true', help='Save each accepted iterate as analysis_v_it<n>.npz')
         if name == 'train':
             q.add_argument('--phase', type=int, choices=[1, 2], default=1)
             q.add_argument('--stages')

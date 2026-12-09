@@ -1,0 +1,139 @@
+--- tree/model/src/ini_pressure.F
++++ code/ini_pressure.F
+@@ -38,7 +38,9 @@
+ C     i,j,k      :: Loop counters
+       INTEGER bi, bj
+       INTEGER  i,  j, k
+-#ifndef ALLOW_AUTODIFF
++C     the ALLOW_AUTODIFF guards around the Picard
++C     iteration are removed, so the AD build seeds totPhiHyd as the
++C     forward build does; Tapenade tapes the iterations itself.
+       INTEGER  iMin, iMax, jMin, jMax, npiter
+       _RL PhiHydF (1-OLx:sNx+OLx,1-OLy:sNy+OLy)
+       _RL PhiHydC (1-OLx:sNx+OLx,1-OLy:sNy+OLy)
+@@ -47,7 +49,6 @@
+       _RL oldPhi  (1-OLx:sNx+OLx,1-OLy:sNy+OLy)
+       _RL count, rmspp, rmsppold
+       _RL sumTile, rmsTile
+-#endif
+ 
+       CHARACTER*(MAX_LEN_MBUF) msgBuf
+ CEOP
+@@ -73,7 +74,6 @@
+ 
+       IF ( storePhiHyd4Phys ) THEN
+ 
+-#ifndef ALLOW_AUTODIFF
+ cph-- deal with this iterative loop for AD once it will
+ cph-- really be needed;
+ cph-- would need storing of totPhiHyd for each npiter
+@@ -180,7 +180,6 @@
+      &                     SQUEEZE_RIGHT, myThid )
+        _END_MASTER( myThid )
+ 
+-#endif /* ALLOW_AUTODIFF */
+ 
+ c-- else of if storePhiHyd4Phys
+       ELSE
+--- tree/model/src/ini_fields.F
++++ code/ini_fields.F
+@@ -30,7 +30,8 @@
+         CALL INI_THETA( myThid )
+         CALL INI_SALT( myThid )
+         CALL INI_PSURF( myThid )
+-        CALL INI_PRESSURE( myThid )
++C       INI_PRESSURE moved to INITIALISE_VARIA,
++C       after PACKAGES_INIT_VARIABLES (control and OBCS initial values).
+ #ifdef INCLUDE_EP_FORCING_CODE
+         CALL INI_EP( myThid )
+ #endif
+--- tree/model/src/initialise_varia.F
++++ code/initialise_varia.F
+@@ -261,6 +261,16 @@
+ # endif
+ #endif
+       CALL PACKAGES_INIT_VARIABLES( myThid )
++
++C--   step-zero hydrostatic seed, moved here from
++C     INI_FIELDS.  It now sees theta and salt after CTRL_INIT_VARIABLES added
++C     xx_theta, xx_salt and OBCS_INIT_VARIABLES wrote the open-boundary ring,
++C     as LOCOMgcm seeds from the bounded initial state.  Same condition
++C     as the call it replaces (ini_fields.F:27-28).
++      IF ( startTime .EQ. baseTime .AND.  nIter0 .EQ. 0
++     &     .AND. pickupSuff .EQ. ' ' ) THEN
++        CALL INI_PRESSURE( myThid )
++      ENDIF
+ 
+ #ifdef ALLOW_COST
+ C--   Initialise the cost function (moved out of packages_init_variables to
+--- tree/pkg/ctrl/CTRL_OPTIONS.h
++++ code/CTRL_OPTIONS.h
+@@ -58,9 +58,9 @@
+ #endif /* ALLOW_DEPTH_CONTROL */
+ 
+ C       >>> Generic Control.
+-#define ALLOW_GENARR2D_CONTROL
++#undef ALLOW_GENARR2D_CONTROL
+ #define ALLOW_GENARR3D_CONTROL
+-#define ALLOW_GENTIM2D_CONTROL
++#undef ALLOW_GENTIM2D_CONTROL
+ # undef ALLOW_UVEL0_CONTROL
+ # undef ALLOW_VVEL0_CONTROL
+ 
+@@ -68,10 +68,10 @@
+ #ifdef ALLOW_OBCS
+ C    Control of Open-Boundaries is meaningless without compiling pkg/obcs
+ C    Note: Make sure that corresponding OBCS N/S/E/W Option is defined
+-# define ALLOW_OBCSN_CONTROL
+-# define ALLOW_OBCSS_CONTROL
+-# define ALLOW_OBCSE_CONTROL
+-# define ALLOW_OBCSW_CONTROL
++# undef ALLOW_OBCSN_CONTROL
++# undef ALLOW_OBCSS_CONTROL
++# undef ALLOW_OBCSE_CONTROL
++# undef ALLOW_OBCSW_CONTROL
+ #endif /* ALLOW_OBCS */
+ 
+ C  o Set ALLOW_OBCS_CONTROL (Do not edit/modify):
+--- tree/pkg/ctrl/CTRL_SIZE.h
++++ code/CTRL_SIZE.h
+@@ -22,7 +22,7 @@
+       PARAMETER ( maxCtrlArr2D = 1 )
+ 
+       INTEGER     maxCtrlArr3D
+-      PARAMETER ( maxCtrlArr3D = 1 )
++      PARAMETER ( maxCtrlArr3D = 2 )
+ 
+       INTEGER     maxCtrlTim2D
+       PARAMETER ( maxCtrlTim2D = 1 )
+--- tree/pkg/autodiff/AUTODIFF_OPTIONS.h
++++ code/AUTODIFF_OPTIONS.h
+@@ -29,16 +29,16 @@
+ C o Include/exclude code in order to automatically differentiate MITgcm code
+ C   using TAF (Transformation of Algorithms in Fortran, http://www.FastOpt.de)
+ C   or using TAMC (Tangent Linear & Adjoint Model Compiler, needs both defined):
+-#define ALLOW_AUTODIFF_TAMC
++#undef ALLOW_AUTODIFF_TAMC
+ #undef AUTODIFF_TAMC_COMPATIBILITY
+ 
+ C       >>> Checkpointing as handled by TAMC
+-#define ALLOW_TAMC_CHECKPOINTING
++#undef ALLOW_TAMC_CHECKPOINTING
+ 
+ C       >>> Extract adjoint state
+ #define ALLOW_AUTODIFF_MONITOR
+ C       >>> and DYNVARS_DIAG adjoint state
+-#define ALLOW_AUTODIFF_MONITOR_DIAG
++#undef ALLOW_AUTODIFF_MONITOR_DIAG
+ 
+ C       >>> DO 2-level checkpointing instead of 3-level
+ #undef AUTODIFF_2_LEVEL_CHECKPOINT
+@@ -51,7 +51,7 @@
+ 
+ C o This flag is incredibly useful as it reduces the number of
+ C   tape-files on the disc. Maybe it should even be the default.
+-#define ALLOW_AUTODIFF_WHTAPEIO
++#undef ALLOW_AUTODIFF_WHTAPEIO
+ C   and related to above:
+ #undef ALLOW_INIT_WHTAPEIO
+ 

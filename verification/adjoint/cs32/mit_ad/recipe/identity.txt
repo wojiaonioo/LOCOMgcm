@@ -1,0 +1,13 @@
+Build identity of the MITgcm cs32 adjoint used for Table A4 (as recorded by build.sh; host and
+installation paths removed).
+
+MITgcm-AD v2 tree (checkpoint68u): fca39df4c845ea6916974c9b570af4de00638bc7
+ifx (IFX) 2025.3.2 20260112
+Tapenade 3.16 (develop) -  2 Sep 2026 09:00 - Java 21.0.11 Linux
+Tapenade revision: 0449e37b7da896cb2c38b63c8a34f10c87a84534
+Tapenade tag:      3.16-v2-1409-g0449e37b7
+
+code/ files of the build (the same files as verification/adjoint/cs32/mit_ad/code/ of the public repository):
+AUTODIFF_OPTIONS.h COST_OPTIONS.h cost_test.F cost_tile.F CPP_OPTIONS.h CS32_COST_WINDOW.h CTRL_OPTIONS.h
+CTRL_SIZE.h DIAGNOSTICS_SIZE.h DIAG_OPTIONS.h EXF_OPTIONS.h GMREDI_OPTIONS.h packages.conf SEAICE_OPTIONS.h
+SIZE.h SIZE.h_mpi the_main_loop.F THSICE_OPTIONS.h
