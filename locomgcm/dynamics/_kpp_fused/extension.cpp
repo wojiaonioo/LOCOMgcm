@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "../../solvers/_cuda_launch/launch_config.h"
+
 void statekpp_fused_launch(
     const torch::Tensor&, const torch::Tensor&, const torch::Tensor&,
     torch::Tensor&, torch::Tensor&, torch::Tensor&, torch::Tensor&,
@@ -109,8 +111,8 @@ std::vector<torch::Tensor> regional_kpp_fused_all(
   TORCH_CHECK(kmtj.is_cuda() && kmtj.device() == theta.device() &&
                   kmtj.scalar_type() == theta.scalar_type(),
               "kmtj must share theta's CUDA device and storage dtype");
-  TORCH_CHECK(theta.size(0) == 90 && theta.size(1) >= 3 && theta.size(2) >= 3,
-              "regional KPP fused supports non-empty nz=90 slabs");
+  TORCH_CHECK(theta.size(0) > 0 && theta.size(1) > 0 && theta.size(2) > 0,
+              "regional KPP fused slab extents must be positive");
   TORCH_CHECK(scalars.size() == 22, "regional KPP fused expects 22 scalars");
   TORCH_CHECK(eos == "jmd95" || eos == "mdjwf", "unsupported KPP EOS");
   for (const auto* pair : {&salt, &u_vel, &v_vel, &surf_forc_t, &surf_forc_s,
@@ -129,17 +131,52 @@ std::vector<torch::Tensor> regional_kpp_fused_all(
                   bg_kzs.sizes() == theta.sizes() &&
                   bg_kzt.sizes() == theta.sizes(),
               "mask/background volumes must match theta");
+  // The kernels index the inputs below at fixed offsets (zgrid and hwide up
+  // to nz + 1, layer_thickness and pressure up to nz - 1, the wscale tables up
+  // to row 891 and column 481) with no bounds test, so their shapes are
+  // checked before the first launch: the shape rules of
+  // dispatcher.direct_decline_reason, for the debug entry too.
+  const auto column_shaped = [&](const torch::Tensor& value) {
+    return value.dim() == 2 && value.size(0) == ny && value.size(1) == nx;
+  };
+  TORCH_CHECK(column_shaped(surf_forc_t) && column_shaped(surf_forc_s) &&
+                  column_shaped(surf_forc_u) && column_shaped(surf_forc_v) &&
+                  column_shaped(coriol),
+              "surface forcing and coriol must have the (ny, nx) column shape");
+  TORCH_CHECK(column_shaped(kmtj), "kmtj must have the (ny, nx) column shape");
+  TORCH_CHECK(layer_thickness.dim() == 1 && layer_thickness.size(0) == nz,
+              "layer_thickness must have nz entries");
+  TORCH_CHECK(zgrid.dim() == 1 && zgrid.size(0) == nz + 2 &&
+                  hwide.dim() == 1 && hwide.size(0) == nz + 2,
+              "zgrid and hwide must have nz+2 entries");
+  TORCH_CHECK(wmt.dim() == 2 && wmt.size(0) == 892 && wmt.size(1) == 482 &&
+                  wst.sizes() == wmt.sizes(),
+              "wmt and wst must have the default KPP table shape (892, 482)");
+  TORCH_CHECK(column_shaped(qsw), "qsw must have the (ny, nx) column shape");
+  TORCH_CHECK(pressure.dim() == 1 ? pressure.size(0) == nz
+                                  : pressure.sizes() == theta.sizes(),
+              "pressure must have nz entries or theta's shape");
+  // The bldepth launch stages zgrid and hwide (nz + 2 entries each) in every
+  // block's dynamic shared memory; checked before the first launch, with the
+  // bound dispatcher.direct_decline_reason declines as "shared_memory_cap".
+  const int64_t shared_capacity =
+      locomgcm::cuda_launch::block_shared_capacity(theta.device().index());
+  const int64_t staged_bytes = 2 * (nz + 2) * theta.element_size();
+  TORCH_CHECK(staged_bytes <= shared_capacity,
+              "regional KPP fused cannot stage zgrid and hwide for nz=", nz,
+              ": ", staged_bytes, " bytes exceed the ", shared_capacity,
+              "-byte per-block shared-memory capacity");
 
   auto theta4 = theta.unsqueeze(0);
   auto salt4 = salt.unsqueeze(0);
   auto pressure4 = pressure.dim() == 1
       ? pressure.reshape({1, nz, 1, 1})
       : pressure.unsqueeze(0);
-  auto dbloc4 = torch::empty_like(theta4);
-  auto dbsfc4 = torch::empty_like(theta4);
+  auto dbloc4 = torch::empty({1, nz, ny, nx}, theta.options());
+  auto dbsfc4 = torch::empty({1, nz, ny, nx}, theta.options());
   auto rho4 = torch::empty({1, ny, nx}, theta.options());
   auto alpha4 = torch::empty({1, nz + 1, ny, nx}, theta.options());
-  auto beta4 = torch::empty_like(alpha4);
+  auto beta4 = torch::empty({1, nz + 1, ny, nx}, theta.options());
   statekpp_fused_launch(theta4, salt4, pressure4, dbloc4, dbsfc4, rho4,
                         alpha4, beta4, scalars[0], scalars[1], eos);
   auto dbloc = dbloc4.squeeze(0);
@@ -154,11 +191,11 @@ std::vector<torch::Tensor> regional_kpp_fused_all(
   alpha4.reset();
   beta4.reset();
 
-  auto dbloc_sm = torch::empty_like(theta);
-  auto dbloc_masked = torch::empty_like(theta);
-  auto ritop = torch::empty_like(theta);
-  auto dvsq = torch::empty_like(theta);
-  auto shsq = torch::empty_like(theta);
+  auto dbloc_sm = torch::empty({nz, ny, nx}, theta.options());
+  auto dbloc_masked = torch::empty({nz, ny, nx}, theta.options());
+  auto ritop = torch::empty({nz, ny, nx}, theta.options());
+  auto dvsq = torch::empty({nz, ny, nx}, theta.options());
+  auto shsq = torch::empty({nz, ny, nx}, theta.options());
   auto ustar = torch::empty({ny, nx}, theta.options());
   auto bo = torch::empty_like(ustar);
   auto bosol = torch::empty_like(ustar);
@@ -184,7 +221,7 @@ std::vector<torch::Tensor> regional_kpp_fused_all(
   auto casea = torch::empty_like(ustar);
   // bldepth writes Rib[1:nz] but may interpolate against Rib[0], which is
   // defined as zero by the eager implementation.
-  auto rib = torch::zeros_like(theta);
+  auto rib = torch::zeros({nz, ny, nx}, theta.options());
   kpp_bldepth_launch(
       kmtj_long, dvsq, dbloc_masked, ritop, ustar, bo, bosol, coriol, zgrid,
       hwide, wst, hbl, kbl, bfsfc, stable, casea, rib, scalars[2], scalars[3],
@@ -225,8 +262,8 @@ std::vector<torch::Tensor> regional_kpp_fused_all(
 
   auto wm_hbl = torch::empty_like(ustar);
   auto ws_hbl = torch::empty_like(ustar);
-  auto wm_levels = torch::empty_like(theta);
-  auto ws_levels = torch::empty_like(theta);
+  auto wm_levels = torch::empty({nz, ny, nx}, theta.options());
+  auto ws_levels = torch::empty({nz, ny, nx}, theta.options());
   auto wm_d = torch::empty_like(ustar);
   auto ws_d = torch::empty_like(ustar);
   kpp_wscale_launch(ustar, bfsfc, hbl, stable, kbl, zgrid, hwide, wmt, wst,
@@ -234,7 +271,7 @@ std::vector<torch::Tensor> regional_kpp_fused_all(
                     scalars[3], scalars[20], sign_zero_positive);
 
   auto blmc = torch::empty({3, nz, ny, nx}, theta.options());
-  auto ghat = torch::empty_like(theta);
+  auto ghat = torch::empty({nz, ny, nx}, theta.options());
   auto dkm1 = torch::empty({3, ny, nx}, theta.options());
   kpp_blmix_launch(ustar, bfsfc, hbl, stable, casea, kbl, diffus, zgrid,
                    hwide, wm_hbl, ws_hbl, wm_levels, ws_levels, wm_d, ws_d,
@@ -251,10 +288,10 @@ std::vector<torch::Tensor> regional_kpp_fused_all(
     ws_d.reset();
   }
 
-  auto visc_out = torch::empty_like(theta);
-  auto kzs_out = torch::empty_like(theta);
-  auto kzt_out = torch::empty_like(theta);
-  auto ghat_out = torch::empty_like(theta);
+  auto visc_out = torch::empty({nz, ny, nx}, theta.options());
+  auto kzs_out = torch::empty({nz, ny, nx}, theta.options());
+  auto kzt_out = torch::empty({nz, ny, nx}, theta.options());
+  auto ghat_out = torch::empty({nz, ny, nx}, theta.options());
   kpp_finalize_launch(dkm1, hbl, kbl, casea, diffus, blmc, ghat, zgrid,
                       mask_c, bg_kzs, bg_kzt, visc_out, kzs_out, kzt_out,
                       ghat_out, scalars[17]);

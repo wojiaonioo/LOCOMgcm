@@ -14,11 +14,16 @@ from pathlib import Path
 from typing import Any
 
 import torch
-from locomgcm.accel.tensor_context import extent_mismatch, grad_mode_requires_reference
+from locomgcm.accel.tensor_context import (
+    block_shared_capacity,
+    extent_mismatch,
+    grad_mode_requires_reference,
+)
 
 
 _HERE = Path(__file__).resolve().parent
 _KEY = "tridiag_build_cuda"
+# Keep the original default for callers that query a launch without a depth.
 SUPPORTED_NZ = 90
 # The kernel is instantiated for exactly these scalar types (kernel.cu
 # ``launch_typed``/``tridiag_build_cuda_launch``); :func:`direct_decline_reason`
@@ -166,9 +171,8 @@ def cuda_launch_config(
 ) -> dict[str, Any]:
     """Return the native occupancy decision cached for ``(kernel, device, nz)``.
 
-    ``dtype`` selects which template instantiation is measured; the two carry
-    different register and shared-memory footprints, so a float32 run must read
-    the float32 configuration rather than the float64 one.
+    Pass the actual column depth and dtype to inspect the resources used
+    by a particular launch. The default query uses 90 levels and float64.
     """
     _dtype_name(dtype)
     if device is None:
@@ -194,22 +198,26 @@ _DECLINE_MESSAGES = {
         "native tridiag-build dispatch requires float64 or float32 inputs, "
         "one dtype across all inputs"
     ),
-    "unsupported_shape": "native tridiag-build tracer must have shape [B, 90, ny, nx]",
+    "unsupported_shape": "native tridiag-build tracer must have shape [B, nz, ny, nx]",
     "empty_shape": "native tridiag-build tracer extents must be positive",
     "layer_shape": (
-        "native tridiag-build layer_thickness must be one-dimensional with 90 levels "
-        "and interface_spacing with 89 interfaces"
+        "native tridiag-build layer_thickness must be one-dimensional with nz levels "
+        "and interface_spacing with nz - 1 interfaces"
     ),
     "diffusivity_shape": (
-        "native tridiag-build diffusivity must have shape [90, ny, nx] or "
-        "[1|B, 90, ny, nx]"
+        "native tridiag-build diffusivity must have shape [nz, ny, nx] or "
+        "[1|B, nz, ny, nx]"
     ),
     "recip_hfac_shape": (
-        "native tridiag-build recip_hFac must have shape [90, ny, nx] or "
-        "[1|B, 90, ny, nx]"
+        "native tridiag-build recip_hFac must have shape [nz, ny, nx] or "
+        "[1|B, nz, ny, nx]"
     ),
     "dt_type": "native tridiag-build dt must be a real number",
     "negative_stride": "native tridiag-build inputs must not have negative strides",
+    "shared_memory_cap": (
+        "native tridiag-build cannot stage layer_thickness (nz entries) in one "
+        "block's shared memory on this device for this nz"
+    ),
     "autograd": "native tridiag-build dispatch has no autograd implementation",
 }
 
@@ -237,7 +245,7 @@ def direct_decline_reason(
 
     Reads the arguments of ``build_implicit_diffusion_system``: a 3-D field is
     one batch, which :func:`tridiag_build_cuda` lifts to the kernel's
-    ``[1, 90, ny, nx]``.  Every tensor rule mirrors a check of
+    ``[1, nz, ny, nx]``.  Every tensor rule mirrors a check of
     ``extension.cpp`` ``build_fwd``.
     """
     if not isinstance(diffusivity, torch.Tensor):
@@ -255,12 +263,12 @@ def direct_decline_reason(
         return "dtype"
     if any(value.dtype != tracer.dtype for value in values):
         return "dtype"
-    if tracer.ndim != 4 or tracer.shape[-3] != SUPPORTED_NZ:
+    if tracer.ndim != 4:
         return "unsupported_shape"
     if any(size == 0 for size in tracer.shape):
         return "empty_shape"
-    if (layer_thickness.ndim != 1 or layer_thickness.shape[0] != SUPPORTED_NZ
-            or interface_spacing.ndim != 1 or interface_spacing.shape[0] != SUPPORTED_NZ - 1):
+    if (layer_thickness.ndim != 1 or layer_thickness.shape[0] != tracer.shape[-3]
+            or interface_spacing.ndim != 1 or interface_spacing.shape[0] != tracer.shape[-3] - 1):
         return "layer_shape"
     if not _field_shape_supported(diffusivity, tracer):
         return "diffusivity_shape"
@@ -270,6 +278,13 @@ def direct_decline_reason(
         return "dt_type"
     if any(stride < 0 for value in values for stride in value.stride()):
         return "negative_stride"
+    # kernel.cu stages layer_thickness in every block's dynamic shared memory,
+    # the same nz values for every block size, and declares no static shared
+    # memory: the launch derivation finds no block size beyond the larger of
+    # the device's default and opt-in per-block capacities.  extension.cpp
+    # checks the same bound.
+    if tracer.shape[-3] * tracer.dtype.itemsize > block_shared_capacity(tracer.device):
+        return "shared_memory_cap"
     if grad_mode_requires_reference():
         return "autograd"
     return None
@@ -300,7 +315,7 @@ def tridiag_build_cuda(
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """Run the capability-checked, single-launch CUDA implementation."""
     _check_direct(tracer, layer_thickness, interface_spacing, diffusivity, dt, recip_hfac)
-    # The kernel reads [1|B, 90, ny, nx] fields; a 3-D field is one batch.
+    # The kernel reads [1|B, nz, ny, nx] fields; a 3-D field is one batch.
     diffusivity_4d = diffusivity.unsqueeze(0) if diffusivity.ndim == 3 else diffusivity
     recip_hfac_4d = recip_hfac.unsqueeze(0) if recip_hfac.ndim == 3 else recip_hfac
     return tridiag_build_fwd(

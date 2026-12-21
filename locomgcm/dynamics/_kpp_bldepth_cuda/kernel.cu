@@ -546,16 +546,21 @@ void launch_variant(
             static_cast<size_t>(2 * (nz + 2)) * sizeof(scalar_t);
         const dim3 block(columns_per_block);
         const dim3 grid(static_cast<unsigned int>(block_count));
-        constexpr int layer_threads = 128;
-        swfrac_layers_kernel<scalar_t><<<
-            (nz - 1 + layer_threads - 1) / layer_threads, layer_threads, 0,
-            at::cuda::getCurrentCUDAStream()>>>(
-                zgrid.data_ptr<scalar_t>(), strides1(zgrid),
-                swfrac_layers.data_ptr<scalar_t>(), nz,
-                static_cast<scalar_t>(swfrac_rfac),
-                static_cast<scalar_t>(swfrac_one_minus_rfac),
-                static_cast<scalar_t>(swfrac_inv_a1),
-                static_cast<scalar_t>(swfrac_inv_a2));
+        // Fractions exist for levels 2..nz only.  A one-level column has
+        // none, the column kernel's level loops then never read the buffer,
+        // and a zero-block grid is not a valid launch.
+        if (nz > 1) {
+          constexpr int layer_threads = 128;
+          swfrac_layers_kernel<scalar_t><<<
+              (nz - 1 + layer_threads - 1) / layer_threads, layer_threads, 0,
+              at::cuda::getCurrentCUDAStream()>>>(
+                  zgrid.data_ptr<scalar_t>(), strides1(zgrid),
+                  swfrac_layers.data_ptr<scalar_t>(), nz,
+                  static_cast<scalar_t>(swfrac_rfac),
+                  static_cast<scalar_t>(swfrac_one_minus_rfac),
+                  static_cast<scalar_t>(swfrac_inv_a1),
+                  static_cast<scalar_t>(swfrac_inv_a2));
+        }
         kpp_bldepth_kernel<scalar_t>
             <<<grid, block, shared_bytes, at::cuda::getCurrentCUDAStream()>>>(
                 kmtj.data_ptr<int64_t>(),

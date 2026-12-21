@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 452 322" width="452" height="322" role="img" aria-labelledby="title desc">
+<title id="title">Day-three forecast error reduction versus gradient evaluations</title>
+<desc id="desc">Across 13 South China Sea test windows, the network reduces error by 39% with one gradient evaluation. 4D-Var matches this at about 11 evaluations and reaches 49% at its final estimate.</desc>
+<rect width="452" height="322" rx="12" fill="#fff"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#172231">
+<text x="14.00" y="29.00" font-size="18" text-anchor="start" font-weight="700" fill="#172231" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Reduction in day-3 forecast error</text>
+<text x="435.00" y="29.00" font-size="15" text-anchor="end" font-weight="400" fill="#435365" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">13 windows</text>
+<path d="M48 259.00H435" fill="none" stroke="#dfe6ec" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="39.00" y="264.00" font-size="15" text-anchor="end" font-weight="400" fill="#435365" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">0%</text>
+<path d="M48 218.20H435" fill="none" stroke="#dfe6ec" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="39.00" y="223.20" font-size="15" text-anchor="end" font-weight="400" fill="#435365" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">10%</text>
+<path d="M48 177.40H435" fill="none" stroke="#dfe6ec" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="39.00" y="182.40" font-size="15" text-anchor="end" font-weight="400" fill="#435365" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">20%</text>
+<path d="M48 136.60H435" fill="none" stroke="#dfe6ec" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="39.00" y="141.60" font-size="15" text-anchor="end" font-weight="400" fill="#435365" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">30%</text>
+<path d="M48 95.80H435" fill="none" stroke="#dfe6ec" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="39.00" y="100.80" font-size="15" text-anchor="end" font-weight="400" fill="#435365" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">40%</text>
+<path d="M48 55.00H435" fill="none" stroke="#dfe6ec" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="39.00" y="60.00" font-size="15" text-anchor="end" font-weight="400" fill="#435365" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">50%</text>
+<path d="M59.06 55V259" fill="none" stroke="#dfe6ec" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="59.06" y="282.00" font-size="15" text-anchor="middle" font-weight="400" fill="#435365" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">1</text>
+<path d="M103.29 55V259" fill="none" stroke="#dfe6ec" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="103.29" y="282.00" font-size="15" text-anchor="middle" font-weight="400" fill="#435365" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">5</text>
+<path d="M158.57 55V259" fill="none" stroke="#dfe6ec" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="158.57" y="282.00" font-size="15" text-anchor="middle" font-weight="400" fill="#435365" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">10</text>
+<path d="M213.86 55V259" fill="none" stroke="#dfe6ec" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="213.86" y="282.00" font-size="15" text-anchor="middle" font-weight="400" fill="#435365" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">15</text>
+<path d="M269.14 55V259" fill="none" stroke="#dfe6ec" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="269.14" y="282.00" font-size="15" text-anchor="middle" font-weight="400" fill="#435365" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">20</text>
+<path d="M324.43 55V259" fill="none" stroke="#dfe6ec" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="324.43" y="282.00" font-size="15" text-anchor="middle" font-weight="400" fill="#435365" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">25</text>
+<path d="M379.71 55V259" fill="none" stroke="#dfe6ec" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="379.71" y="282.00" font-size="15" text-anchor="middle" font-weight="400" fill="#435365" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">30</text>
+<path d="M435.00 55V259" fill="none" stroke="#dfe6ec" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="435.00" y="282.00" font-size="15" text-anchor="middle" font-weight="400" fill="#435365" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">35</text>
+<path d="M48 51V259H435" fill="none" stroke="#8293a1" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="241.50" y="309.00" font-size="16" text-anchor="middle" font-weight="400" fill="#172231" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Mean gradient evaluations per window</text>
+<path d="M59.06 98.66H169.66" fill="none" stroke="#66418e" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5"/>
+<path d="M59.06 259.00 L70.11 250.47 L93.08 148.02 L115.19 128.82 L159.42 103.34 L170.48 98.29" fill="none" stroke="#b94613" stroke-width="3.2" stroke-linejoin="round"/>
+<path d="M170.48 98.29 L425.64 61.06" fill="none" stroke="#b94613" stroke-width="2.8" stroke-linejoin="round" stroke-dasharray="8 6"/>
+<rect x="55.06" y="255.00" width="8" height="8" fill="#b94613" stroke="white" stroke-width="1.5"/>
+<rect x="66.11" y="246.47" width="8" height="8" fill="#b94613" stroke="white" stroke-width="1.5"/>
+<rect x="89.08" y="144.02" width="8" height="8" fill="#b94613" stroke="white" stroke-width="1.5"/>
+<rect x="111.19" y="124.82" width="8" height="8" fill="#b94613" stroke="white" stroke-width="1.5"/>
+<rect x="155.42" y="99.34" width="8" height="8" fill="#b94613" stroke="white" stroke-width="1.5"/>
+<rect x="166.48" y="94.29" width="8" height="8" fill="#b94613" stroke="white" stroke-width="1.5"/>
+<rect x="421.64" y="57.06" width="8" height="8" fill="#b94613" stroke="white" stroke-width="1.5"/>
+<path d="M59.06 89.66l9 9 -9 9 -9 -9Z" fill="#66418e" stroke="white" stroke-width="2"/>
+<text x="57.00" y="68.00" font-size="17" text-anchor="start" font-weight="700" fill="#66418e" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Network 39%</text>
+<text x="57.00" y="85.00" font-size="15" text-anchor="start" font-weight="400" fill="#66418e" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">1 evaluation</text>
+<path d="M169.66 106.66v59h12" fill="none" stroke="#b94613" stroke-width="1.6" stroke-linejoin="round"/>
+<text x="189.66" y="171.66" font-size="16" text-anchor="start" font-weight="700" fill="#b94613" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">4D-Var matches the network</text>
+<text x="189.66" y="192.66" font-size="15" text-anchor="start" font-weight="400" fill="#172231" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">at about 11 evaluations</text>
+<path d="M425.64 69.06v32h-10" fill="none" stroke="#b94613" stroke-width="1.6" stroke-linejoin="round"/>
+<text x="409.64" y="106.06" font-size="17" text-anchor="end" font-weight="700" fill="#b94613" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">4D-Var 49%</text>
+<text x="409.64" y="125.06" font-size="15" text-anchor="end" font-weight="400" fill="#172231" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Final estimate</text>
+</g>
+</svg>

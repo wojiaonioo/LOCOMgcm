@@ -17,6 +17,7 @@ from typing import Any, List
 
 import torch
 
+from locomgcm.accel.tensor_context import block_shared_capacity
 from locomgcm.dynamics.kpp import check_kpp_sign_zero
 
 _HERE = Path(__file__).resolve().parent
@@ -24,8 +25,9 @@ _KEY = "kpp_bldepth_cuda"
 #: The dtypes kernel.cu instantiates (AT_DISPATCH_FLOATING_TYPES).
 _SUPPORTED_DTYPES = (torch.float64, torch.float32)
 _DTYPE_NAMES = {torch.float64: "float64", torch.float32: "float32"}
-#: The column depth and velocity-scale table shape ``extension.cpp`` accepts.
+# Keep the original default for callers that query a launch without a depth.
 SUPPORTED_NZ = 90
+#: The velocity-scale table shape accepted by the kernel at every depth.
 SUPPORTED_TABLE_SHAPE = (892, 482)
 #: ``(device, nz, dtype name)`` -> the native launch configuration.
 _LAUNCH_CONFIG_CACHE: dict[tuple[int, int, str], dict[str, Any]] = {}
@@ -165,9 +167,8 @@ def cuda_launch_config(
 ) -> dict[str, Any]:
     """Return the native occupancy decision cached for ``(kernel, device, nz)``.
 
-    ``dtype`` selects which template instantiation is measured; the two carry
-    different register and shared-memory footprints, so a float32 run must read
-    the float32 configuration rather than the float64 one.
+    Pass the actual column depth and dtype to inspect the resources used
+    by a particular launch. The default query uses 90 levels and float64.
     """
     _dtype_name(dtype)
     if device is None:
@@ -200,9 +201,7 @@ _DECLINE_MESSAGES = {
     ),
     "grid_rank": "native KPP bldepth CUDA zgrid and hwide must be one-dimensional",
     "table_rank": "native KPP bldepth CUDA wmt and wst must be two-dimensional",
-    "unsupported_shape": (
-        "native KPP bldepth CUDA supports non-empty (90, NY, NX) columns only"
-    ),
+    "empty_shape": "native KPP bldepth CUDA column extents must be positive",
     "kmtj_shape": "native KPP bldepth CUDA kmtj must have the (NY, NX) column shape",
     "volume_shape": "native KPP bldepth CUDA dbloc and Ritop must match the dvsq shape",
     "horizontal_shape": (
@@ -215,6 +214,10 @@ _DECLINE_MESSAGES = {
         "shape (892, 482)"
     ),
     "negative_stride": "native KPP bldepth CUDA inputs must not have negative strides",
+    "shared_memory_cap": (
+        "native KPP bldepth CUDA cannot stage zgrid and hwide (nz+2 entries each) "
+        "in one block's shared memory on this device for this nz"
+    ),
     "limit_type": "native KPP bldepth CUDA limit_hbl_stable must be bool",
     "jwtype": "native KPP bldepth CUDA jwtype must be an integer in [1, 5]",
     "scalar_type": "native BLDEPTH requires fixed Python scalar parameters",
@@ -222,6 +225,21 @@ _DECLINE_MESSAGES = {
     "geometry_grad": "native BLDEPTH VJP requires fixed geometry and tables",
     "torch_transform": "native BLDEPTH supports first-order reverse only",
 }
+
+
+def staging_exceeds_shared_memory(
+    nz: int, dtype: torch.dtype, device: torch.device
+) -> bool:
+    """True when one block cannot stage ``zgrid`` and ``hwide`` on ``device``.
+
+    ``kpp_bldepth_kernel`` copies both ``nz + 2``-entry arrays into dynamic
+    shared memory, the same bytes for every block size, and declares no static
+    shared memory.  The launch derivation (``launch_config.h``) therefore finds
+    no block size once the copy exceeds the larger of the device's default and
+    opt-in per-block capacities.  ``extension.cpp`` checks the same bound, and
+    ``_kpp_fused``, which launches this kernel, reads this function.
+    """
+    return 2 * (nz + 2) * dtype.itemsize > block_shared_capacity(device)
 
 
 def direct_decline_reason(
@@ -264,8 +282,8 @@ def direct_decline_reason(
     if any(value.ndim != 2 for value in values[10:12]):
         return "table_rank"
     nz, ny, nx = values[1].shape
-    if nz != SUPPORTED_NZ or ny == 0 or nx == 0:
-        return "unsupported_shape"
+    if nz == 0 or ny == 0 or nx == 0:
+        return "empty_shape"
     if values[0].shape != (ny, nx):
         return "kmtj_shape"
     if any(value.shape != (nz, ny, nx) for value in values[2:4]):
@@ -280,6 +298,8 @@ def direct_decline_reason(
     # negative-stride tensor today, so this rule only closes the gap.
     if any(stride < 0 for value in values for stride in value.stride()):
         return "negative_stride"
+    if staging_exceeds_shared_memory(nz, reference.dtype, reference.device):
+        return "shared_memory_cap"
     if not isinstance(limit_hbl_stable, bool):
         return "limit_type"
     if not isinstance(jwtype, Integral) or not 1 <= int(jwtype) <= 5:
@@ -536,4 +556,5 @@ __all__ = [
     "cuda_launch_config",
     "direct_decline_reason",
     "kpp_bldepth_cuda_direct",
+    "staging_exceeds_shared_memory",
 ]

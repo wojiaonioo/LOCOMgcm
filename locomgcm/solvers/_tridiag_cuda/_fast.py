@@ -17,8 +17,7 @@ import torch
 
 _HERE = Path(__file__).resolve().parent
 EXTENSION_NAME = "locomgcm_tridiag_cuda"
-# Maximum admitted vertical extent, and the default launch-probe size. The
-# runtime-sized Thomas recurrence also admits smaller positive extents.
+# Keep the original default for callers that query a launch without a depth.
 SUPPORTED_NZ = 90
 _KEY = "tridiag_cuda"
 _STORAGE_OVERRIDE_ENV = "LOCOMGCM_TRIDIAG_CUDA_CPRIME_STORAGE"

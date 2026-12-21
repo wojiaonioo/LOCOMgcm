@@ -163,7 +163,6 @@ std::vector<torch::Tensor> band_fwd(
     torch::Tensor lower, torch::Tensor main, torch::Tensor upper,
     torch::Tensor rhs, bool transpose) {
   check_direct_inputs(rhs, {lower, main, upper, rhs});
-  TORCH_CHECK(rhs.size(1) <= 90, "band CUDA supports 1 through 90 levels");
   for (const auto* value : {&lower, &main, &upper}) {
     TORCH_CHECK(value->sizes() == rhs.sizes(), "band CUDA inputs must have the same shape");
   }

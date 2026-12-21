@@ -15,11 +15,44 @@
 #include <utility>
 #include <vector>
 
+#include <cuda_runtime_api.h>
+
 #ifdef __CUDACC__
 #include <cuda_runtime.h>
 #endif
 
 namespace locomgcm::cuda_launch {
+
+// Bytes of dynamic shared memory one block may request on `device`: the larger
+// of the default and opt-in per-block amounts, the cap derive_launch_config
+// starts from.  Read once per device through the including extension's own
+// CUDA runtime (ATen's cudaDeviceProp is laid out for PyTorch's CUDA version);
+// the column-kernel extensions check their per-block staging against it.
+inline int64_t block_shared_capacity(int device) {
+  static std::mutex mutex;
+  static std::map<int, int64_t> capacities;
+  std::lock_guard<std::mutex> lock(mutex);
+  const auto found = capacities.find(device);
+  if (found != capacities.end()) {
+    return found->second;
+  }
+  int per_block = 0;
+  int optin = 0;
+  cudaError_t status = cudaDeviceGetAttribute(
+      &per_block, cudaDevAttrMaxSharedMemoryPerBlock, device);
+  if (status == cudaSuccess) {
+    status = cudaDeviceGetAttribute(
+        &optin, cudaDevAttrMaxSharedMemoryPerBlockOptin, device);
+  }
+  if (status != cudaSuccess) {
+    throw std::runtime_error(
+        std::string("cudaDeviceGetAttribute(shared memory per block) failed: ") +
+        cudaGetErrorString(status));
+  }
+  const int64_t capacity = std::max(per_block, optin);
+  capacities.emplace(device, capacity);
+  return capacity;
+}
 
 // Signature of the per-block dynamic-shared-memory callback handed to
 // cudaOccupancyMaxPotentialBlockSizeVariableSMem.

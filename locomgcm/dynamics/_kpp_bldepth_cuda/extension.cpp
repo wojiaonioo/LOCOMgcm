@@ -131,8 +131,8 @@ std::vector<torch::Tensor> kpp_bldepth_fwd(
   const auto ny = dvsq.size(1);
   const auto nx = dvsq.size(2);
   TORCH_CHECK(
-      nz == 90 && ny > 0 && nx > 0,
-      "kpp_bldepth CUDA supports non-empty (90, NY, NX) columns only");
+      nz > 0 && ny > 0 && nx > 0,
+      "kpp_bldepth CUDA column extents must be positive");
   check_same_device(kmtj, dvsq, "kmtj");
   check_horizontal_shape(kmtj, ny, nx, "kmtj");
 
@@ -179,6 +179,17 @@ std::vector<torch::Tensor> kpp_bldepth_fwd(
   CHECK_DIM(hwide, 1);
   TORCH_CHECK(zgrid.size(0) == nz + 2, "zgrid must have nz+2 entries");
   TORCH_CHECK(hwide.size(0) == nz + 2, "hwide must have nz+2 entries");
+  // kernel.cu stages zgrid and hwide in every block's dynamic shared memory
+  // and declares no static shared memory, so a depth beyond this bound has no
+  // launchable block size; _fast.staging_exceeds_shared_memory declines it.
+  const int64_t shared_capacity =
+      locomgcm::cuda_launch::block_shared_capacity(dvsq.device().index());
+  const int64_t staged_bytes = 2 * (nz + 2) * dvsq.element_size();
+  TORCH_CHECK(
+      staged_bytes <= shared_capacity,
+      "kpp_bldepth CUDA cannot stage zgrid and hwide for nz=", nz, ": ",
+      staged_bytes, " bytes exceed the ", shared_capacity,
+      "-byte per-block shared-memory capacity");
   CHECK_DIM(wmt, 2);
   CHECK_DIM(wst, 2);
   TORCH_CHECK(
@@ -247,8 +258,8 @@ std::vector<c10::optional<torch::Tensor>> kpp_bldepth_bwd(
       && needs.size()==7,"invalid BLDEPTH backward argument counts");
   const auto& ref=values[1];
   CHECK_CUDA(ref);CHECK_FLOATING(ref);CHECK_DIM(ref,3);
-  TORCH_CHECK(ref.size(0)==90 && ref.size(1)>0 && ref.size(2)>0,
-      "BLDEPTH backward requires nonempty 90-level columns");
+  TORCH_CHECK(ref.size(0)>0 && ref.size(1)>0 && ref.size(2)>0,
+      "BLDEPTH backward requires nonempty columns");
   TORCH_CHECK(jwtype>=1 && jwtype<=5,"invalid BLDEPTH jwtype");
   for(int i=0;i<12;++i) {
     const auto& v=values[i];CHECK_CUDA(v);check_same_device(v,ref,"input");
@@ -261,7 +272,7 @@ std::vector<c10::optional<torch::Tensor>> kpp_bldepth_bwd(
     } else if(i<8) {
       check_horizontal_shape(v,ref.size(1),ref.size(2),"input");
     } else if(i<10) {
-      TORCH_CHECK(v.size(0)==92,"grid shape");
+      TORCH_CHECK(v.size(0)==ref.size(0)+2,"grid shape");
     } else {
       TORCH_CHECK(v.size(0)==892 && v.size(1)==482,"table shape");
     }

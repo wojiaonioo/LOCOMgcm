@@ -57,9 +57,6 @@ void check_inputs(const std::vector<torch::Tensor>& values) {
       reference.size(0) > 0 && reference.size(1) > 0 &&
           reference.size(2) > 0 && reference.size(3) > 0,
       "tridiagonal CUDA input extents must be positive");
-  TORCH_CHECK(
-      reference.size(1) <= 90,
-      "tridiagonal CUDA kernel supports 1 through 90 vertical levels");
 }
 
 }  // namespace

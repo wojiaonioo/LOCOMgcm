@@ -53,7 +53,7 @@ def _decline_reason(values: tuple[torch.Tensor, ...]) -> str | None:
         return "dtype"
     if any(value.shape != reference.shape for value in values):
         return "shape_mismatch"
-    if reference.ndim != 4 or reference.shape[-3] > SUPPORTED_NZ:
+    if reference.ndim != 4:
         return "unsupported_shape"
     if any(size == 0 for size in reference.shape):
         return "empty_shape"

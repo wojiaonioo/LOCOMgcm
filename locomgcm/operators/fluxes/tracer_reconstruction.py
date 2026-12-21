@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import torch
 
+from locomgcm.accel.tensor_context import forward_mode_active
 from locomgcm.operators.abs_zero_slope import abs_with_zero_slope
 
 
@@ -77,7 +78,14 @@ def dst3_sweby_limiter(raw: torch.Tensor, bound: torch.Tensor) -> torch.Tensor:
     capped = torch.where(raw >= 1.0, torch.ones_like(raw), raw)
     # Tapenade's MIN takes its first argument at equality. Keep minimum's
     # NaN propagation for unordered values and clamp's signed-zero value.
-    limited = torch.where(capped == bound, capped, torch.minimum(capped, bound))
+    first = capped == bound
+    if forward_mode_active():
+        bound_tangent = torch.autograd.forward_ad.unpack_dual(bound).tangent
+        if bound_tangent is not None:
+            # minimum's JVP weights both tangents. Select the first argument
+            # directly when the discarded bound's tangent would produce 0 * Inf.
+            first = first | ((capped < bound) & ~torch.isfinite(bound_tangent))
+    limited = torch.where(first, capped, torch.minimum(capped, bound))
     return torch.where(limited == 0.0, limited.detach(), limited.clamp_min(0.0))
 
 

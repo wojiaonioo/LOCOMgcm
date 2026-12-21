@@ -152,6 +152,10 @@ class Reason(str, Enum):
     SELECT_VORT_SCHEME = 'select_vort_scheme'
     SHAPE = 'shape'
     SHAPE_MISMATCH = 'shape_mismatch'
+    # A column kernel stages arrays as long as the column in one block's
+    # dynamic shared memory, and this depth needs more bytes than the device
+    # grants a block (KPP bldepth, the fused KPP scope, tridiag-build).
+    SHARED_MEMORY_CAP = 'shared_memory_cap'
     SMOOTH_DBLOC = 'smooth_dbloc'
     SMOOTH_SHSQ = 'smooth_shsq'
     SPLICE_BOUNDS = 'splice_bounds'

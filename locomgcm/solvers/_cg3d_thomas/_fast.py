@@ -1,9 +1,9 @@
 """Lazy JIT loader + autograd wrapper for the fused CG3D Thomas kernel.
 
-The kernel reproduces the Python reference apply's exact FP operation order
-(``-fmad=false`` disables FMA contraction), so the result is bitwise-equal to
+Each thread sweeps a column twice, keeping intermediate values in the
+output array. The sweeps follow the arithmetic order of
 :func:`locomgcm.solvers.cg3d_preconditioner.apply_cg3d_preconditioner`
-(verified ``max|d| = 0`` on real scs-500m-d4 MIT dumps).  FP64 + CUDA only.
+with FMA contraction disabled (``-fmad=false``). FP64 and CUDA only.
 
 The CG3D preconditioner is SPD, so the transpose solve used in ``backward``
 is the same forward kernel applied to the incoming gradient.

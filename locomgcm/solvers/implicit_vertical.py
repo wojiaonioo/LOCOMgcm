@@ -912,7 +912,7 @@ def _native_mitgcm_band_solve(system: TridiagonalSystem, *, transpose=False):
     rhs = system.rhs
     if rhs.device.type != "cuda" or rhs.dtype not in (torch.float32, torch.float64):
         return None
-    if rhs.ndim not in (3, 4) or not 1 <= rhs.shape[-3] <= 90:
+    if rhs.ndim not in (3, 4):
         return None
     if any(value.shape != rhs.shape or value.dtype != rhs.dtype or value.device != rhs.device
            or any(size == 0 for size in value.shape)

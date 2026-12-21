@@ -404,9 +404,8 @@ __global__ void cg3d_update_xr_kernel_impl(
 //   q    *= mask
 //
 // One thread per horizontal column, sequential sweeps over its own column, no
-// shared memory and therefore no ``nz`` ceiling.  (The separate
-// ``_cg3d_thomas`` kernel, which serves the EAGER preconditioner under its own
-// registry key, stages the column in shared memory and is untouched.)
+// shared memory and therefore no ``nz`` ceiling. The separate
+// ``_cg3d_thomas`` kernel uses the same two sweeps without the mask or dot product.
 //
 // TWO SWEEPS, NOT THREE.  A mask sweep would be needed because the
 // backward pass leaves level nz-1 holding its forward value, so a per-level

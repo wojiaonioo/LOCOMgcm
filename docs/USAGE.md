@@ -6,6 +6,28 @@ run from the repository root unless stated otherwise. Everything below was run
 with Python 3.11, torch 2.9.0 and the versions in `requirements-runtime.txt`.
 Statements marked *unverified* were read from the code but not run.
 
+## Changes in v0.1.1
+
+- **Forward-mode derivatives.** At very small Courant numbers, the
+  derivative of an inactive bound in the DST3-FL tracer flux limiter could
+  overflow in single precision. The limiter now selects the active derivative
+  directly when the other derivative is non-finite.
+- **KPP vertical mixing.** The fused CUDA operator now writes contiguous
+  outputs even when the temperature field has a different memory layout.
+  It checks the input dimensions before launching a kernel.
+- **Column depth.** CUDA kernels for KPP boundary-layer depth, fused KPP,
+  implicit diffusion and band solves now use the number of levels in the
+  input. If a column exceeds a block's shared memory, KPP and diffusion
+  assembly use their PyTorch implementations. The tridiagonal solver can
+  use global memory, and the three-dimensional pressure preconditioner
+  reuses its output array for both vertical sweeps.
+
+The case schema and accelerator flags are unchanged. The CUDA launch
+queries still default to 90 levels and double precision. Pass `nz` and
+`dtype` when inspecting a particular launch. See the
+[v0.1.0 source and experiment archive](../README.md#reproduce-the-paper)
+to reproduce the paper.
+
 ## Quick start on CPU
 
 ### Install

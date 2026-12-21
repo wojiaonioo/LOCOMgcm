@@ -55,6 +55,36 @@ def extent_mismatch(actual, expected) -> bool:
     """
     return actual != 1 and actual != expected
 
+
+#: Device index -> bytes of dynamic shared memory one block may request.
+#: Written only outside compiled regions: Dynamo guards a module dictionary
+#: mutated inside a trace on its contents (``_hvisc_fused/dispatcher.py``
+#: ``_count``), which recompiles the caller.
+_BLOCK_SHARED_CAPACITY: dict[int, int] = {}
+
+
+def _device_block_shared_capacity(device: torch.device) -> int:
+    properties = torch.cuda.get_device_properties(device)
+    return max(properties.shared_memory_per_block, properties.shared_memory_per_block_optin)
+
+
+def block_shared_capacity(device: torch.device) -> int:
+    """Bytes of dynamic shared memory one block may request on CUDA ``device``.
+
+    The larger of the default and opt-in per-block amounts, the cap the launch
+    derivation (``solvers/_cuda_launch/launch_config.h``) starts from.  Eager
+    calls read the device once and then the dictionary above.  A traced call
+    reads the property, which Dynamo folds to a constant, and never touches the
+    dictionary.
+    """
+    if torch.compiler.is_compiling():
+        return _device_block_shared_capacity(device)
+    capacity = _BLOCK_SHARED_CAPACITY.get(device.index)
+    if capacity is None:
+        capacity = _device_block_shared_capacity(device)
+        _BLOCK_SHARED_CAPACITY[device.index] = capacity
+    return capacity
+
 #: Whether the code that entered the innermost ``ordinary_tensor_mode`` was in
 #: inference mode; None outside every such scope.  Set and read eagerly only.
 _CALLER_INFERENCE: ContextVar[bool | None] = ContextVar("_CALLER_INFERENCE", default=None)

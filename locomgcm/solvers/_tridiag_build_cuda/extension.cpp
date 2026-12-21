@@ -23,8 +23,6 @@ tridiag_build_cuda_launch_config(int device, int nz, at::ScalarType dtype);
 
 namespace {
 
-constexpr int64_t kSupportedLevels = 90;
-
 #define CHECK_CUDA(x) TORCH_CHECK((x).is_cuda(), #x " must be a CUDA tensor")
 // The kernel is instantiated for exactly these two scalar types; this predicate
 // and the instantiation list in kernel.cu must stay one decision.
@@ -67,7 +65,7 @@ void check_field_shape(
           value.size(1) == levels && value.size(2) == ny &&
           value.size(3) == nx,
       name,
-      " must have shape [1|B, 90, ny, nx]");
+      " must have shape [1|B, nz, ny, nx]");
 }
 
 }  // namespace
@@ -95,15 +93,15 @@ std::vector<torch::Tensor> build_fwd(
           interface_spacing.scalar_type() == tracer.scalar_type(),
       "all inputs must share the tracer dtype");
   TORCH_CHECK(
-      tracer.size(0) > 0 && tracer.size(1) == kSupportedLevels &&
+      tracer.size(0) > 0 && tracer.size(1) > 0 &&
           tracer.size(2) > 0 && tracer.size(3) > 0,
-      "tracer must have non-empty shape [B, 90, ny, nx]");
+      "tracer must have non-empty shape [B, nz, ny, nx]");
   TORCH_CHECK(
-      layer_thickness.size(0) == kSupportedLevels,
-      "layer_thickness must contain 90 levels");
+      layer_thickness.size(0) == tracer.size(1),
+      "layer_thickness must contain one entry per tracer level");
   TORCH_CHECK(
-      interface_spacing.size(0) == kSupportedLevels - 1,
-      "interface_spacing must contain 89 interfaces");
+      interface_spacing.size(0) == tracer.size(1) - 1,
+      "interface_spacing must contain nz - 1 interfaces");
   TORCH_CHECK(
       diffusivity.device() == tracer.device() &&
           recip_hfac.device() == tracer.device() &&
@@ -118,17 +116,28 @@ std::vector<torch::Tensor> build_fwd(
   check_field_shape(
       diffusivity,
       tracer.size(0),
-      kSupportedLevels,
+      tracer.size(1),
       tracer.size(2),
       tracer.size(3),
       "diffusivity");
   check_field_shape(
       recip_hfac,
       tracer.size(0),
-      kSupportedLevels,
+      tracer.size(1),
       tracer.size(2),
       tracer.size(3),
       "recip_hfac");
+  // kernel.cu stages layer_thickness in every block's dynamic shared memory
+  // and declares no static shared memory, so a depth beyond this bound has no
+  // launchable block size; _fast.direct_decline_reason declines it.
+  const int64_t shared_capacity =
+      locomgcm::cuda_launch::block_shared_capacity(tracer.device().index());
+  const int64_t staged_bytes = tracer.size(1) * tracer.element_size();
+  TORCH_CHECK(
+      staged_bytes <= shared_capacity,
+      "tridiag-build CUDA cannot stage layer_thickness for nz=",
+      tracer.size(1), ": ", staged_bytes, " bytes exceed the ",
+      shared_capacity, "-byte per-block shared-memory capacity");
   auto a = torch::empty_like(tracer);
   auto b = torch::empty_like(tracer);
   auto c = torch::empty_like(tracer);

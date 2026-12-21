@@ -11,6 +11,7 @@ import torch
 from locomgcm.accel.tensor_context import grad_mode_requires_reference
 
 from locomgcm.accel import current_rank, dispatch_scope, gate, record_dispatch
+from locomgcm.dynamics._kpp_bldepth_cuda._fast import staging_exceeds_shared_memory
 from locomgcm.dynamics.kpp import check_kpp_sign_zero
 
 
@@ -21,7 +22,6 @@ _SITE = "regional_kpp_fields"
 _BACKEND = "cuda"
 _SUPPORTED_DTYPES = (torch.float32, torch.float64)
 _TABLE_SHAPE = (892, 482)
-_SUPPORTED_NZ = 90
 _EXTENSION: Any | None = None
 _LOAD_FAILED = False
 
@@ -61,8 +61,11 @@ def direct_decline_reason(
     if reference.ndim != 3 or any(value.ndim != 3 for value in tensors[1:4]):
         return "volume_rank"
     nz, ny, nx = reference.shape
-    if nz != _SUPPORTED_NZ or ny < 3 or nx < 3:
-        return "unsupported_shape"
+    # Any positive extent: every horizontal-neighbour read in kernel.cu
+    # preprocess_kernel sits behind its own interior test (j > 0, j+1 < ny,
+    # i > 0, i+1 < nx), so a slab one or two cells wide reads no neighbour.
+    if nz == 0 or ny == 0 or nx == 0:
+        return "empty_shape"
     if any(value.shape != reference.shape for value in tensors[1:4]):
         return "volume_shape"
     if tensors[9].shape != reference.shape:
@@ -123,6 +126,10 @@ def direct_decline_reason(
         return "kmtj_dtype"
     if any(stride < 0 for value in tensors for stride in value.stride()):
         return "negative_stride"
+    # The bldepth launch (bldepth_kernel_shim.cu) stages zgrid and hwide in one
+    # block's shared memory; extension.cpp checks the same bound.
+    if staging_exceeds_shared_memory(nz, reference.dtype, reference.device):
+        return "shared_memory_cap"
     if grad_mode_requires_reference():
         return "autograd"
     return None
@@ -267,8 +274,9 @@ def _regional_kpp_fused_fake(
     del pressure, bg_kzs, bg_kzt, scalars, eos
     nz, ny, nx = theta.shape
     return (
-        torch.empty_like(theta), torch.empty_like(theta), torch.empty_like(theta),
-        torch.empty_like(theta), theta.new_empty((ny, nx)),
+        theta.new_empty(theta.shape), theta.new_empty(theta.shape),
+        theta.new_empty(theta.shape), theta.new_empty(theta.shape),
+        theta.new_empty((ny, nx)),
     )
 
 

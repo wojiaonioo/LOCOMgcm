@@ -17,9 +17,6 @@ namespace {
 // spells this type. See locomgcm/solvers/_cuda_launch/launch_config.h.
 using OccupancyB2DSize = size_t (*)(int);
 
-// The recurrence is runtime-sized; the validated resource envelope is nz<=90.
-constexpr int kMaxSupportedNz = 90;
-
 // A translation unit may declare `extern __shared__` exactly once, so the two
 // dtype instantiations alias one 8-byte-aligned byte array instead of each
 // declaring their own typed view. The base address is the start of the dynamic
@@ -429,6 +426,41 @@ TridiagCandidateConfig inspect_candidate(
       limiting_resources};
 }
 
+// Record of a shared candidate whose c' staging does not fit one block: it is
+// never selectable and holds no resident block.  The thread and register
+// limits are reported as inspect_candidate computes them.
+TridiagCandidateConfig infeasible_shared_candidate(
+    const cudaFuncAttributes& attributes,
+    const cudaDeviceProp& properties,
+    int block_size,
+    size_t dynamic_shared_bytes) {
+  const int thread_block_limit =
+      properties.maxThreadsPerMultiProcessor / block_size;
+  const int register_block_limit =
+      attributes.numRegs == 0
+      ? -1
+      : static_cast<int>(
+            static_cast<int64_t>(properties.regsPerMultiprocessor) /
+            (static_cast<int64_t>(attributes.numRegs) * block_size));
+  return {
+      CPrimeStorage::kShared,
+      false,
+      0,
+      block_size,
+      0,
+      attributes.numRegs,
+      static_cast<int64_t>(attributes.sharedSizeBytes),
+      static_cast<int64_t>(dynamic_shared_bytes),
+      attributes.maxThreadsPerBlock,
+      0,
+      thread_block_limit,
+      register_block_limit,
+      0,
+      0,
+      0.0,
+      {"shared"}};
+}
+
 const TridiagCandidateConfig& candidate_for_storage(
     const TridiagLaunchConfig& config,
     CPrimeStorage storage) {
@@ -485,14 +517,29 @@ TridiagLaunchConfig derive_launch_config_typed(
   config.optin_shared_bytes_per_block = optin_shared_bytes;
   config.storage_override = storage_override;
   config.block_size_override = block_size_override;
-  config.candidates.push_back(inspect_candidate(
-      CPrimeStorage::kShared,
-      true,
-      tridiag_shared_kernel<scalar_t>,
-      shared_bytes_for_block<scalar_t>,
-      properties,
-      nz,
-      block_size_override));
+  // Shared staging holds nz values per column.  The smallest block the
+  // occupancy API tries is one warp; with a diagnostic override the block size
+  // is fixed.  When that block already needs more dynamic shared memory than
+  // the per-block opt-in capacity, the candidate cannot launch at any size
+  // the derivation would use: it is recorded as not selectable and only the
+  // global candidate competes.  A feasible candidate is inspected as before.
+  const int shared_probe_block =
+      block_size_override > 0 ? block_size_override : properties.warpSize;
+  const size_t shared_probe_bytes = static_cast<size_t>(nz) *
+      static_cast<size_t>(shared_probe_block) * sizeof(scalar_t);
+  if (shared_probe_bytes <= maximum_dynamic_shared_bytes) {
+    config.candidates.push_back(inspect_candidate(
+        CPrimeStorage::kShared,
+        true,
+        tridiag_shared_kernel<scalar_t>,
+        shared_bytes_for_block<scalar_t>,
+        properties,
+        nz,
+        block_size_override));
+  } else {
+    config.candidates.push_back(infeasible_shared_candidate(
+        shared_attributes, properties, shared_probe_block, shared_probe_bytes));
+  }
   config.candidates.push_back(inspect_candidate(
       CPrimeStorage::kGlobal,
       true,
@@ -516,10 +563,31 @@ TridiagLaunchConfig derive_launch_config_typed(
     TORCH_CHECK(
         storage_override == "shared" || storage_override == "global",
         "LOCOMGCM_TRIDIAG_CUDA_CPRIME_STORAGE must be shared or global");
+    TORCH_CHECK(
+        storage_override == "global" || shared.selectable,
+        "LOCOMGCM_TRIDIAG_CUDA_CPRIME_STORAGE=shared cannot launch: staging c' "
+        "for nz=",
+        nz,
+        " needs ",
+        shared.dynamic_shared_bytes,
+        " dynamic shared-memory bytes for a ",
+        shared.block_size,
+        "-column block, above the ",
+        maximum_dynamic_shared_bytes,
+        "-byte per-block capacity of ",
+        properties.name);
     config.selected_storage = storage_override == "shared"
         ? CPrimeStorage::kShared
         : CPrimeStorage::kGlobal;
     config.selection_reason = "diagnostic storage override";
+  } else if (!shared.selectable) {
+    config.selected_storage = CPrimeStorage::kGlobal;
+    std::ostringstream reason;
+    reason << "shared staging cannot launch: " << shared.dynamic_shared_bytes
+           << " dynamic shared-memory bytes for a " << shared.block_size
+           << "-column block exceed the " << maximum_dynamic_shared_bytes
+           << "-byte per-block capacity";
+    config.selection_reason = reason.str();
   } else if (global.resident_warps_per_sm > shared.resident_warps_per_sm) {
     config.selected_storage = CPrimeStorage::kGlobal;
     std::ostringstream reason;
@@ -610,8 +678,8 @@ TridiagLaunchConfig tridiag_cuda_derive_launch_config(
     const std::string& storage_override,
     int block_size_override,
     at::ScalarType dtype) {
-  TORCH_CHECK(nz > 0 && nz <= kMaxSupportedNz,
-              "launch configuration supports 1 through 90 vertical levels");
+  TORCH_CHECK(nz > 0,
+              "tridiagonal CUDA launch configuration needs a positive vertical extent");
   TORCH_CHECK(
       block_size_override >= 0,
       "tridiagonal CUDA block-size override must be non-negative");
